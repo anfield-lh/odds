@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="赔率计算">
+<meta name="theme-color" content="#0b6e56">
+<link rel="manifest" href='data:application/json,{"name":"赔率概率计算器","short_name":"赔率计算","display":"standalone","background_color":"%230b0b0c","theme_color":"%230b6e56","start_url":"./","icons":[]}'>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' rx='40' fill='%230b6e56'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle' fill='white'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+<title>赔率概率计算器</title>
+<style>
+:root{
+  --bg:#f4f4f2; --card:#ffffff; --ink:#16181c; --muted:#6b6f76; --line:rgba(0,0,0,.10);
+  --accent:#0f6e56; --accent2:#1d9e75; --warn:#8a5a00; --danger:#a32d2d;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0b0b0c; --card:#17181b; --ink:#f2f3f5; --muted:#9aa0a8; --line:rgba(255,255,255,.12);
+    --accent:#2fbf95; --accent2:#38d7a6; --warn:#e0a33a; --danger:#e2726f; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 28px); max-width:560px; margin:0 auto;}
+h1{font-size:22px;font-weight:600;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.card{background:var(--card);border:.5px solid var(--line);border-radius:16px;padding:14px 14px 12px;margin:0 0 14px}
+.card h2{font-size:15px;font-weight:600;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.hint{color:var(--muted);font-size:12px;margin:2px 0 10px}
+.row{display:grid;gap:8px;margin-bottom:8px}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g4{grid-template-columns:1.2fr 1fr 1fr}
+label{display:block;font-size:11px;color:var(--muted);margin:0 0 3px}
+input{width:100%;font-size:17px;font-weight:500;color:var(--ink);background:transparent;border:.5px solid var(--line);
+  border-radius:11px;padding:10px 10px;text-align:center;-moz-appearance:textfield}
+input:focus{outline:none;border-color:var(--accent2)}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none}
+.msg{font-size:13px;padding:8px 10px;border-radius:10px;margin:6px 0 0}
+.msg.warn{background:rgba(224,163,58,.15);color:var(--warn)}
+.stat3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stat{background:var(--card);border:.5px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:26px;font-weight:600;margin-top:2px}
+.stat.hi{border:1.5px solid var(--accent)}
+.lam{display:flex;gap:16px;justify-content:center;color:var(--muted);font-size:13px;margin:2px 0 12px}
+.lam b{color:var(--ink);font-weight:600}
+table.grid{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+table.grid th{color:var(--muted);font-weight:500;font-size:11px;padding:2px}
+table.grid td{padding:0;text-align:center}
+.cell{border-radius:7px;padding:7px 0;font-weight:500;color:var(--ink)}
+.axis{font-size:11px;color:var(--muted);text-align:center;margin:8px 0 2px}
+.tops{list-style:none;padding:0;margin:6px 0 0}
+.tops li{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:.5px solid var(--line);font-size:15px}
+.tops li:last-child{border-bottom:none}
+.tops .sc{font-weight:600;font-variant-numeric:tabular-nums}
+.tops .pc{color:var(--accent2);font-weight:600;font-variant-numeric:tabular-nums}
+.check{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+.check b{color:var(--ink)}
+footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;line-height:1.7}
+</style>
+</head>
+<body>
+<h1>⚽ 赔率概率计算器</h1>
+<p class="sub">手输盘口 → 拟合两队期望进球 → 胜平负 + 每个比分概率</p>
+
+<div class="card">
+  <h2>胜平负 · 指数（欧赔）</h2>
+  <div class="row g3">
+    <div><label>主胜</label><input id="h1" inputmode="decimal" value="2.10"></div>
+    <div><label>平</label><input id="d1" inputmode="decimal" value="3.40"></div>
+    <div><label>客胜</label><input id="a1" inputmode="decimal" value="3.50"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>必发指数（交易所，权重更高）</h2>
+  <p class="hint">交易所几乎无水位，最接近真实概率。没有可留空。</p>
+  <div class="row g3">
+    <div><label>主胜</label><input id="hbf" inputmode="decimal" value=""></div>
+    <div><label>平</label><input id="dbf" inputmode="decimal" value=""></div>
+    <div><label>客胜</label><input id="abf" inputmode="decimal" value=""></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>让球盘（亚盘 · 港式水位）</h2>
+  <p class="hint">让球：负=主队让球。水位 0.90 = 欧赔 1.90。没有可留空。</p>
+  <div class="row g4">
+    <div><label>让球(主)</label><input id="ahline" inputmode="decimal" value="-0.25"></div>
+    <div><label>主队水位</label><input id="ahh" inputmode="decimal" value="0.95"></div>
+    <div><label>客队水位</label><input id="aha" inputmode="decimal" value="0.85"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>进球数盘（大小球 · 港式水位）</h2>
+  <p class="hint">球线如 2.5 / 2.75。水位同上。没有可留空。</p>
+  <div class="row g4">
+    <div><label>球线</label><input id="ouline" inputmode="decimal" value="2.5"></div>
+    <div><label>大球水位</label><input id="ouo" inputmode="decimal" value="0.90"></div>
+    <div><label>小球水位</label><input id="ouu" inputmode="decimal" value="0.90"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>角球盘（大小角球 · 港式水位）</h2>
+  <p class="hint">角球线如 9.5 / 10.5。角球是<b>独立市场</b>，只算角球、不影响胜平负和比分。没有可留空。</p>
+  <div class="row g4">
+    <div><label>角球线</label><input id="cline" inputmode="decimal" value=""></div>
+    <div><label>大球水位</label><input id="cover" inputmode="decimal" value=""></div>
+    <div><label>小球水位</label><input id="cunder" inputmode="decimal" value=""></div>
+  </div>
+</div>
+
+<div id="msg"></div>
+
+<div class="lam" id="lam"></div>
+<div class="stat3" id="oneX2"></div>
+
+<div class="card" style="margin-top:14px">
+  <h2>每个比分的概率</h2>
+  <div class="axis">列 = 客队进球　→</div>
+  <table class="grid" id="grid"></table>
+  <div class="axis">行 = 主队进球　↓</div>
+</div>
+
+<div class="card">
+  <h2>最可能比分 Top 6</h2>
+  <ul class="tops" id="tops"></ul>
+</div>
+
+<div class="card">
+  <h2>拟合吻合度（模型 vs 你输入的市场）</h2>
+  <div class="check" id="check"></div>
+</div>
+
+<div class="card">
+  <h2>角球分析（独立市场）</h2>
+  <div id="corner"></div>
+</div>
+
+<footer>纯本地计算，不联网。独立泊松拟合，未做低比分修正。<br>Safari → 分享 → 添加到主屏幕，即可当 App 用。</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const num=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:NaN;};
+const KMAX=10;
+
+function pmf(l){const o=[];let p=Math.exp(-l);for(let k=0;k<=KMAX;k++){o.push(p);p=p*l/(k+1);}return o;}
+function matrix(lh,la){const ph=pmf(lh),pa=pmf(la),M=[];let s=0;
+  for(let i=0;i<=KMAX;i++){M[i]=[];for(let j=0;j<=KMAX;j++){M[i][j]=ph[i]*pa[j];s+=M[i][j];}}
+  for(let i=0;i<=KMAX;i++)for(let j=0;j<=KMAX;j++)M[i][j]/=s;return M;}
+function x2(M){let H=0,D=0,A=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++){i>j?H+=M[i][j]:i===j?D+=M[i][j]:A+=M[i][j];}return[H,D,A];}
+function over(M,line){let o=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++)if(i+j>line)o+=M[i][j];return o;}
+function ahCover(M,line){
+  if(Math.abs((line*4)%2)>1e-9)return(ahCover(M,line-0.25)+ahCover(M,line+0.25))/2;
+  let w=0,l=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++){const a=(i-j)+line;if(a>1e-9)w+=M[i][j];else if(a<-1e-9)l+=M[i][j];}
+  return(w+l)>0?w/(w+l):NaN;}
+function devig(...o){const inv=o.map(x=>1/x);const s=inv.reduce((a,b)=>a+b,0);return inv.map(x=>x/s);}
+const sq=x=>x*x;
+
+function collect(){
+  const m={};
+  const h1=num('h1'),d1=num('d1'),a1=num('a1');
+  if(h1>1&&d1>1&&a1>1)m.x12=devig(h1,d1,a1);
+  const hb=num('hbf'),db=num('dbf'),ab=num('abf');
+  if(hb>1&&db>1&&ab>1)m.bf=devig(hb,db,ab);
+  const al=num('ahline'),ah=num('ahh'),aa=num('aha');
+  if(isFinite(al)&&ah>0&&aa>0)m.ah={line:al,p:devig(1+ah,1+aa)[0]};
+  const ol=num('ouline'),oo=num('ouo'),ou=num('ouu');
+  if(ol>0&&oo>0&&ou>0)m.ou={line:ol,p:devig(1+oo,1+ou)[0]};
+  return m;
+}
+function loss(lh,la,m){
+  const M=matrix(lh,la);let e=0;
+  if(m.x12){const p=x2(M);e+=sq(p[0]-m.x12[0])+sq(p[1]-m.x12[1])+sq(p[2]-m.x12[2]);}
+  if(m.bf){const p=x2(M);e+=2*(sq(p[0]-m.bf[0])+sq(p[1]-m.bf[1])+sq(p[2]-m.bf[2]));}
+  if(m.ah){const c=ahCover(M,m.ah.line);if(isFinite(c))e+=3*sq(c-m.ah.p);}
+  if(m.ou){e+=3*sq(over(M,m.ou.line)-m.ou.p);}
+  return e;
+}
+function fit(m){
+  let best={lh:1.3,la:1.1,e:1e9};
+  for(let lh=0.15;lh<=3.8;lh+=0.1)for(let la=0.15;la<=3.8;la+=0.1){const e=loss(lh,la,m);if(e<best.e)best={lh,la,e};}
+  for(let lh=Math.max(0.05,best.lh-0.1);lh<=best.lh+0.1;lh+=0.02)for(let la=Math.max(0.05,best.la-0.1);la<=best.la+0.1;la+=0.02){const e=loss(lh,la,m);if(e<best.e)best={lh,la,e};}
+  return best;
+}
+const pct=x=>(x*100).toFixed(1)+'%';
+function mix(t){ // teal fill with opacity t (0..1)
+  return getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim();
+}
+
+function render(){
+  const m=collect();
+  const has=Object.keys(m).length>0;
+  const balance=m.x12||m.bf||m.ah;
+  const msg=$('msg');
+  if(!has){msg.innerHTML='<div class="msg warn">至少填一个盘口（先填「胜平负指数」最稳）。</div>';
+    $('lam').innerHTML='';$('oneX2').innerHTML='';$('grid').innerHTML='';$('tops').innerHTML='';$('check').innerHTML='';return;}
+  if(!balance){msg.innerHTML='<div class="msg warn">只有大小球无法定强弱，请补「胜平负」或「让球盘」。</div>';}
+  else{msg.innerHTML='';}
+
+  const f=fit(m);const M=matrix(f.lh,f.la);const p=x2(M);
+  $('lam').innerHTML=`λ主 <b>${f.lh.toFixed(2)}</b>　λ客 <b>${f.la.toFixed(2)}</b>　预期总进球 <b>${(f.lh+f.la).toFixed(2)}</b>`;
+  $('oneX2').innerHTML=
+    `<div class="stat hi"><div class="k">主胜</div><div class="v">${pct(p[0])}</div></div>`+
+    `<div class="stat"><div class="k">平局</div><div class="v">${pct(p[1])}</div></div>`+
+    `<div class="stat hi"><div class="k">客胜</div><div class="v">${pct(p[2])}</div></div>`;
+
+  // grid 0..5
+  const N=6;let maxc=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++)maxc=Math.max(maxc,M[i][j]);
+  const accent=mix();
+  let html='<tr><th></th>';for(let j=0;j<N;j++)html+=`<th>${j}${j===N-1?'+':''}</th>`;html+='</tr>';
+  for(let i=0;i<N;i++){html+=`<tr><th>${i}${i===N-1?'+':''}</th>`;
+    for(let j=0;j<N;j++){
+      // 边缘桶合并 5+
+      let val=M[i][j];
+      if(i===N-1||j===N-1){val=0;for(let a=0;a<=KMAX;a++)for(let b=0;b<=KMAX;b++){const ii=Math.min(a,N-1),jj=Math.min(b,N-1);if(ii===i&&jj===j)val+=M[a][b];}}
+      const t=maxc>0?val/maxc:0;
+      const op=(0.10+0.85*t).toFixed(3);
+      const label=val>=0.005?(val*100).toFixed(1):'';
+      html+=`<td><div class="cell" style="background:color-mix(in srgb, ${accent} ${(t*100).toFixed(0)}%, transparent)">${label}</div></td>`;
+    }html+='</tr>';}
+  $('grid').innerHTML=html;
+
+  // top exact scores (真实 i,j，不合并)
+  const arr=[];for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)arr.push([i,j,M[i][j]]);
+  arr.sort((x,y)=>y[2]-x[2]);
+  $('tops').innerHTML=arr.slice(0,6).map(s=>`<li><span class="sc">${s[0]}-${s[1]}</span><span class="pc">${pct(s[2])}</span></li>`).join('');
+
+  // fit check
+  let rows=[];
+  if(m.x12){const q=x2(M);rows.push(`指数胜平负：市场 ${pct(m.x12[0])}/${pct(m.x12[1])}/${pct(m.x12[2])} · 模型 <b>${pct(q[0])}/${pct(q[1])}/${pct(q[2])}</b>`);}
+  if(m.bf){const q=x2(M);rows.push(`必发胜平负：市场 ${pct(m.bf[0])}/${pct(m.bf[1])}/${pct(m.bf[2])} · 模型 <b>${pct(q[0])}/${pct(q[1])}/${pct(q[2])}</b>`);}
+  if(m.ah){const c=ahCover(M,m.ah.line);rows.push(`让球 ${m.ah.line>0?'+':''}${m.ah.line} 主赢盘：市场 ${pct(m.ah.p)} · 模型 <b>${isFinite(c)?pct(c):'—'}</b>`);}
+  if(m.ou){rows.push(`大球>${m.ou.line}：市场 ${pct(m.ou.p)} · 模型 <b>${pct(over(M,m.ou.line))}</b>`);}
+  $('check').innerHTML=rows.join('<br>')||'—';
+  renderCorners();
+}
+
+function cornerProbs(mu,line){let over=0,under=0,push=0,term=Math.exp(-mu);
+  for(let x=0;x<=40;x++){if(x>line+1e-9)over+=term;else if(x<line-1e-9)under+=term;else push+=term;term=term*mu/(x+1);}
+  return{over,under,push};}
+function fitCornerMu(line,target){let lo=1,hi=25;
+  for(let i=0;i<60;i++){const m=(lo+hi)/2,p=cornerProbs(m,line),tot=p.over+p.under,o=tot>0?p.over/tot:0;if(o<target)lo=m;else hi=m;}
+  return(lo+hi)/2;}
+function renderCorners(){
+  const line=num('cline'),o=num('cover'),u=num('cunder'),box=$('corner');
+  if(!(line>0&&o>0&&u>0)){box.innerHTML='<p class="hint" style="margin:0">填了角球盘才显示。角球是独立市场，不影响上面的胜平负和比分。</p>';return;}
+  const target=devig(1+o,1+u)[0];
+  const mu=fitCornerMu(line,target);
+  let html=`<div class="lam" style="margin:0 0 8px">预期总角球 <b>${mu.toFixed(1)}</b></div><ul class="tops" style="margin-top:0">`;
+  [line-2,line-1,line,line+1,line+2].filter(L=>L>0).forEach(L=>{
+    const p=cornerProbs(mu,L),tot=p.over+p.under,ov=tot>0?p.over/tot:0,cur=Math.abs(L-line)<1e-9;
+    html+=`<li${cur?' style="font-weight:600"':''}><span class="sc">${L.toFixed(1)} 球</span><span><span style="color:var(--accent2)">大 ${(ov*100).toFixed(1)}%</span>　<span style="color:var(--muted)">小 ${((1-ov)*100).toFixed(1)}%</span></span></li>`;
+  });
+  box.innerHTML=html+'</ul>';
+}
+
+document.querySelectorAll('input').forEach(el=>el.addEventListener('input',render));
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
