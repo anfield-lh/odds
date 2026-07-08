@@ -58,11 +58,29 @@ table.grid td{padding:0;text-align:center}
 .check{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
 .check b{color:var(--ink)}
 footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;line-height:1.7}
+button.btn{font:500 15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#fff;background:var(--accent);border:none;border-radius:11px;padding:11px 18px}
+button.btn:active{opacity:.75}
+ul.saves{list-style:none;padding:0;margin:10px 0 0}
+ul.saves li{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:.5px solid var(--line);font-size:14px;cursor:pointer}
+ul.saves li:last-child{border-bottom:none}
+.saves .nm{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saves .mt{color:var(--muted);font-size:12px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.saves .del{color:var(--danger);border:.5px solid var(--line);background:transparent;border-radius:8px;font-size:13px;padding:5px 9px;flex-shrink:0}
 </style>
 </head>
 <body>
 <h1>⚽ 赔率概率计算器</h1>
 <p class="sub">手输盘口 → 拟合两队期望进球 → 胜平负 + 每个比分概率</p>
+
+<div class="card">
+  <h2>比赛</h2>
+  <div class="row" style="grid-template-columns:1fr auto;align-items:end">
+    <div><label>比赛名称</label><input id="mname" type="text" placeholder="如：南非 vs 韩国" style="text-align:left"></div>
+    <button class="btn" id="savebtn">保存</button>
+  </div>
+  <ul class="saves" id="saves"></ul>
+  <p class="hint" style="margin:8px 0 0">点名称载入 · ✕ 删除 · 同名保存会覆盖 · 数据只存在本机</p>
+</div>
 
 <div class="card">
   <h2>胜平负 · 指数（欧赔）</h2>
@@ -140,7 +158,7 @@ footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;line-
   <div id="corner"></div>
 </div>
 
-<footer>纯本地计算，不联网。独立泊松拟合，未做低比分修正。<br>Safari → 分享 → 添加到主屏幕，即可当 App 用。</footer>
+<footer>纯本地计算，不联网。泊松 + Dixon-Coles 低比分修正 · 保存的比赛只存在本机。<br>Safari → 分享 → 添加到主屏幕，即可当 App 用。</footer>
 
 <script>
 "use strict";
@@ -149,8 +167,11 @@ const num=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:NaN;};
 const KMAX=10;
 
 function pmf(l){const o=[];let p=Math.exp(-l);for(let k=0;k<=KMAX;k++){o.push(p);p=p*l/(k+1);}return o;}
-function matrix(lh,la){const ph=pmf(lh),pa=pmf(la),M=[];let s=0;
-  for(let i=0;i<=KMAX;i++){M[i]=[];for(let j=0;j<=KMAX;j++){M[i][j]=ph[i]*pa[j];s+=M[i][j];}}
+const RHO=-0.08;
+function matrix(lh,la){const ph=pmf(lh),pa=pmf(la),M=[];
+  for(let i=0;i<=KMAX;i++){M[i]=[];for(let j=0;j<=KMAX;j++)M[i][j]=ph[i]*pa[j];}
+  M[0][0]*=1-lh*la*RHO;M[0][1]*=1+lh*RHO;M[1][0]*=1+la*RHO;M[1][1]*=1-RHO;
+  let s=0;for(let i=0;i<=KMAX;i++)for(let j=0;j<=KMAX;j++)s+=M[i][j];
   for(let i=0;i<=KMAX;i++)for(let j=0;j<=KMAX;j++)M[i][j]/=s;return M;}
 function x2(M){let H=0,D=0,A=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++){i>j?H+=M[i][j]:i===j?D+=M[i][j]:A+=M[i][j];}return[H,D,A];}
 function over(M,line){let o=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++)if(i+j>line)o+=M[i][j];return o;}
@@ -192,6 +213,20 @@ function mix(t){ // teal fill with opacity t (0..1)
   return getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim();
 }
 
+function sanity(){
+  const w=[];
+  const isWater=v=>v>=0.5&&v<=1.35;
+  const ol=num('ouline');
+  if(isFinite(ol)&&(ol<1||ol>7))w.push('进球球线 '+ol+' 不太对——球线一般是 1.5~6.5(如 2.5)，0.8~1.1 的是水位。是不是和水位填反了？');
+  [['进球大球水位','ouo'],['进球小球水位','ouu'],['让球主队水位','ahh'],['让球客队水位','aha'],['角球大球水位','cover'],['角球小球水位','cunder']].forEach(p=>{
+    const v=num(p[1]);
+    if(isFinite(v)&&!isWater(v))w.push(p[0]+' '+v+' 超出常见范围(0.6~1.25)——若是欧赔请减 1(如 1.90→0.90)；若填成了球线请对调。');
+  });
+  const al=num('ahline');if(isFinite(al)&&Math.abs(al)>4.5)w.push('让球线 '+al+' 过深，确认一下没填错。');
+  const cl=num('cline');if(isFinite(cl)&&(cl<5||cl>17))w.push('角球线 '+cl+' 不常见(一般 7~13)，确认没和水位填反。');
+  return w;
+}
+
 function render(){
   const m=collect();
   const has=Object.keys(m).length>0;
@@ -199,8 +234,9 @@ function render(){
   const msg=$('msg');
   if(!has){msg.innerHTML='<div class="msg warn">至少填一个盘口（先填「胜平负指数」最稳）。</div>';
     $('lam').innerHTML='';$('oneX2').innerHTML='';$('grid').innerHTML='';$('tops').innerHTML='';$('check').innerHTML='';return;}
-  if(!balance){msg.innerHTML='<div class="msg warn">只有大小球无法定强弱，请补「胜平负」或「让球盘」。</div>';}
-  else{msg.innerHTML='';}
+  const warns=sanity();
+  if(!balance)warns.unshift('只有大小球无法定强弱，请补「胜平负」或「让球盘」。');
+  msg.innerHTML=warns.map(t=>'<div class="msg warn">'+t+'</div>').join('');
 
   const f=fit(m);const M=matrix(f.lh,f.la);const p=x2(M);
   $('lam').innerHTML=`λ主 <b>${f.lh.toFixed(2)}</b>　λ客 <b>${f.la.toFixed(2)}</b>　预期总进球 <b>${(f.lh+f.la).toFixed(2)}</b>`;
@@ -220,7 +256,7 @@ function render(){
       if(i===N-1||j===N-1){val=0;for(let a=0;a<=KMAX;a++)for(let b=0;b<=KMAX;b++){const ii=Math.min(a,N-1),jj=Math.min(b,N-1);if(ii===i&&jj===j)val+=M[a][b];}}
       const t=maxc>0?val/maxc:0;
       const op=(0.10+0.85*t).toFixed(3);
-      const label=val>=0.005?(val*100).toFixed(1):'';
+      const label=val>=0.005?(val*100).toFixed(1):'<span style="font-size:11px;color:var(--muted)">&lt;0.5</span>';
       html+=`<td><div class="cell" style="background:color-mix(in srgb, ${accent} ${(t*100).toFixed(0)}%, transparent)">${label}</div></td>`;
     }html+='</tr>';}
   $('grid').innerHTML=html;
@@ -261,6 +297,43 @@ function renderCorners(){
 
 document.querySelectorAll('input').forEach(el=>el.addEventListener('input',render));
 render();
+
+const LSKEY='footy-saves';
+const FIELDS=['mname','h1','d1','a1','hbf','dbf','abf','ahline','ahh','aha','ouline','ouo','ouu','cline','cover','cunder'];
+function getSaves(){try{return JSON.parse(localStorage.getItem(LSKEY))||[]}catch(e){return []}}
+function putSaves(s){try{localStorage.setItem(LSKEY,JSON.stringify(s))}catch(e){}}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtTs(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
+function snapshot(){const m=collect();if(!(m.x12||m.bf||m.ah))return '';const f=fit(m);const p=x2(matrix(f.lh,f.la));return Math.round(p[0]*100)+'/'+Math.round(p[1]*100)+'/'+Math.round(p[2]*100)}
+function saveMatch(){
+  const name=($('mname').value||'').trim()||('未命名 '+fmtTs(Date.now()));
+  $('mname').value=name;
+  const inputs={};FIELDS.forEach(f=>inputs[f]=$(f).value);
+  const rec={name:name,ts:Date.now(),inputs:inputs,snap:snapshot()};
+  const s=getSaves();const i=s.findIndex(x=>x.name===name);
+  if(i>=0)s[i]=rec;else s.unshift(rec);
+  putSaves(s);renderSaves();
+  const b=$('savebtn');b.textContent='已保存 ✓';setTimeout(()=>{b.textContent='保存';},1200);
+}
+function renderSaves(){
+  const s=getSaves(),el=$('saves');
+  if(!s.length){el.innerHTML='<li style="color:var(--muted);cursor:default">还没有保存的比赛</li>';return;}
+  el.innerHTML=s.map(r=>'<li data-name="'+encodeURIComponent(r.name)+'"><span class="nm">'+esc(r.name)+'</span><span class="mt">'+(r.snap?r.snap+' · ':'')+fmtTs(r.ts)+'</span><button class="del" aria-label="删除">✕</button></li>').join('');
+}
+$('savebtn').addEventListener('click',saveMatch);
+$('saves').addEventListener('click',e=>{
+  const li=e.target.closest('li[data-name]');if(!li)return;
+  const name=decodeURIComponent(li.dataset.name);
+  if(e.target.closest('.del')){
+    if(confirm('删除「'+name+'」？'))putSaves(getSaves().filter(x=>x.name!==name)),renderSaves();
+    return;
+  }
+  const r=getSaves().find(x=>x.name===name);if(!r)return;
+  FIELDS.forEach(f=>{if(r.inputs&&(f in r.inputs))$(f).value=r.inputs[f]});
+  render();window.scrollTo({top:0,behavior:'smooth'});
+});
+renderSaves();
+
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 </script>
 </body>
