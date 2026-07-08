@@ -60,6 +60,8 @@ table.grid td{padding:0;text-align:center}
 footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;line-height:1.7}
 button.btn{font:500 15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#fff;background:var(--accent);border:none;border-radius:11px;padding:11px 18px}
 button.btn:active{opacity:.75}
+button.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.msg.ok{background:rgba(29,158,117,.14);color:var(--accent)}
 ul.saves{list-style:none;padding:0;margin:10px 0 0}
 ul.saves li{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:.5px solid var(--line);font-size:14px;cursor:pointer}
 ul.saves li:last-child{border-bottom:none}
@@ -74,9 +76,11 @@ ul.saves li:last-child{border-bottom:none}
 
 <div class="card">
   <h2>比赛</h2>
-  <div class="row" style="grid-template-columns:1fr auto;align-items:end">
+  <div id="sharemsg"></div>
+  <div class="row" style="grid-template-columns:1fr auto auto;align-items:end">
     <div><label>比赛名称</label><input id="mname" type="text" placeholder="如：南非 vs 韩国" style="text-align:left"></div>
     <button class="btn" id="savebtn">保存</button>
+    <button class="btn ghost" id="sharebtn">分享</button>
   </div>
   <ul class="saves" id="saves"></ul>
   <p class="hint" style="margin:8px 0 0">点名称载入 · ✕ 删除 · 同名保存会覆盖 · 数据只存在本机</p>
@@ -333,6 +337,36 @@ $('saves').addEventListener('click',e=>{
   render();window.scrollTo({top:0,behavior:'smooth'});
 });
 renderSaves();
+
+function buildShareUrl(){
+  const inputs={};FIELDS.forEach(f=>{const v=$(f).value;if(v!=='')inputs[f]=v;});
+  return location.origin+location.pathname+'#m='+encodeURIComponent(JSON.stringify(inputs));
+}
+async function shareMatch(){
+  const url=buildShareUrl();
+  const name=($('mname').value||'').trim()||'一场比赛';
+  const b=$('sharebtn');
+  try{
+    if(!navigator.share)throw 0;
+    await navigator.share({title:name+' · 赔率概率',url:url});
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    try{await navigator.clipboard.writeText(url);b.textContent='已复制 ✓';setTimeout(()=>{b.textContent='分享';},1500);}
+    catch(e2){window.prompt('复制这个链接发出去：',url);}
+  }
+}
+$('sharebtn').addEventListener('click',shareMatch);
+(function loadFromHash(){
+  if(!location.hash||location.hash.indexOf('#m=')!==0)return;
+  try{
+    const inputs=JSON.parse(decodeURIComponent(location.hash.slice(3)));
+    FIELDS.forEach(f=>{$(f).value=(f in inputs)?inputs[f]:'';});
+    history.replaceState(null,'',location.pathname);
+    render();
+    const nm=($('mname').value||'').trim();
+    $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>';
+  }catch(e){}
+})();
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 </script>
