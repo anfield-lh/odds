@@ -1,5 +1,5 @@
 // 离线缓存：装到主屏后，断网也能开。仅在 https（或 localhost）下生效。
-const CACHE = 'footy-calc-v6';
+const CACHE = 'footy-calc-v7';
 const SHELL = ['./', './index.html'];
 
 self.addEventListener('install', e => {
