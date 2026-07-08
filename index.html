@@ -365,7 +365,9 @@ function applyShared(raw){
     FIELDS.forEach(f=>{$(f).value=(f in inputs)?inputs[f]:'';});
     render();
     const nm=($('mname').value||'').trim();
-    $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>';
+    const wx=/MicroMessenger/i.test(navigator.userAgent);
+    $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>'
+      +(wx?'<div class="msg warn" style="margin:0 0 10px">你在微信内打开：这里保存的记录，主屏 App 看不到。想存进 App——回聊天长按链接「复制」，打开主屏 App 粘贴进「比赛名称」框。</div>':'');
     return true;
   }catch(e){return false;}
 }
