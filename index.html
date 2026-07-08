@@ -83,7 +83,7 @@ ul.saves li:last-child{border-bottom:none}
     <button class="btn ghost" id="sharebtn">分享</button>
   </div>
   <ul class="saves" id="saves"></ul>
-  <p class="hint" style="margin:8px 0 0">点名称载入 · ✕ 删除 · 同名保存会覆盖 · 数据只存在本机</p>
+  <p class="hint" style="margin:8px 0 0">点名称载入 · ✕ 删除 · 同名保存会覆盖 · 数据只存在本机<br>收到分享链接？把链接粘贴进「比赛名称」框即可导入</p>
 </div>
 
 <div class="card">
@@ -356,17 +356,24 @@ async function shareMatch(){
   }
 }
 $('sharebtn').addEventListener('click',shareMatch);
-(function loadFromHash(){
-  if(!location.hash||location.hash.indexOf('#m=')!==0)return;
+function applyShared(raw){
+  const i=String(raw).indexOf('#m=');
+  if(i<0)return false;
   try{
-    const inputs=JSON.parse(decodeURIComponent(location.hash.slice(3)));
+    const inputs=JSON.parse(decodeURIComponent(String(raw).slice(i+3)));
+    if(!inputs||typeof inputs!=='object')return false;
     FIELDS.forEach(f=>{$(f).value=(f in inputs)?inputs[f]:'';});
-    history.replaceState(null,'',location.pathname);
     render();
     const nm=($('mname').value||'').trim();
     $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>';
-  }catch(e){}
-})();
+    return true;
+  }catch(e){return false;}
+}
+if(applyShared(location.hash))history.replaceState(null,'',location.pathname);
+$('mname').addEventListener('input',()=>{
+  const v=$('mname').value;
+  if(v.indexOf('#m=')>=0)applyShared(v);
+});
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 </script>
