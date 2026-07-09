@@ -322,10 +322,12 @@ function saveMatch(){
 function renderSaves(){
   const s=getSaves(),el=$('saves');
   if(!s.length){el.innerHTML='<li style="color:var(--muted);cursor:default">还没有保存的比赛</li>';return;}
-  el.innerHTML=s.map(r=>'<li data-name="'+encodeURIComponent(r.name)+'"><span class="nm">'+esc(r.name)+'</span><span class="mt">'+(r.snap?r.snap+' · ':'')+fmtTs(r.ts)+'</span><button class="del" aria-label="删除">✕</button></li>').join('');
+  el.innerHTML=s.map(r=>'<li data-name="'+encodeURIComponent(r.name)+'"><span class="nm">'+esc(r.name)+'</span><span class="mt">'+(r.snap?r.snap+' · ':'')+fmtTs(r.ts)+'</span><button class="del" aria-label="删除">✕</button></li>').join('')
+    +'<li style="justify-content:center;border-bottom:none;cursor:default"><button class="del shareall" style="color:var(--accent)">分享全部（'+s.length+' 场）</button></li>';
 }
 $('savebtn').addEventListener('click',saveMatch);
 $('saves').addEventListener('click',e=>{
+  if(e.target.closest('.shareall')){shareAll();return;}
   const li=e.target.closest('li[data-name]');if(!li)return;
   const name=decodeURIComponent(li.dataset.name);
   if(e.target.closest('.del')){
@@ -356,26 +358,66 @@ async function shareMatch(){
   }
 }
 $('sharebtn').addEventListener('click',shareMatch);
+function importWarn(){
+  const mob=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  const standalone=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  return (mob&&!standalone)?'<div class="msg warn" style="margin:0 0 10px">你在浏览器里打开（不是主屏 App）：这里的记录，主屏 App 看不到。想存进 App——复制链接后，到主屏 App 粘贴进「比赛名称」框。</div>':'';
+}
+function buildShareAllUrl(){
+  return location.origin+location.pathname+'#a='+encodeURIComponent(JSON.stringify(getSaves()));
+}
+async function shareAll(){
+  const s=getSaves();if(!s.length)return;
+  const url=buildShareAllUrl();
+  try{
+    if(!navigator.share)throw 0;
+    await navigator.share({title:'我的 '+s.length+' 场比赛 · 赔率概率',url:url});
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    try{
+      await navigator.clipboard.writeText(url);
+      const b=document.querySelector('.shareall');
+      if(b){b.textContent='已复制链接 ✓';setTimeout(renderSaves,1500);}
+    }catch(e2){window.prompt('复制这个链接发出去：',url);}
+  }
+}
 function applyShared(raw){
-  const i=String(raw).indexOf('#m=');
+  raw=String(raw);
+  const ia=raw.indexOf('#a=');
+  if(ia>=0){
+    try{
+      const arr=JSON.parse(decodeURIComponent(raw.slice(ia+3)));
+      if(!Array.isArray(arr)||!arr.length)return false;
+      const s=getSaves();let n=0;
+      arr.forEach(r=>{
+        if(!r||!r.name||!r.inputs)return;
+        const i=s.findIndex(x=>x.name===r.name);
+        if(i>=0)s[i]=r;else s.unshift(r);
+        n++;
+      });
+      if(!n)return false;
+      putSaves(s);renderSaves();
+      $('mname').value='';
+      $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已导入 '+n+' 场比赛到列表（已自动保存，点名称载入）</div>'+importWarn();
+      return true;
+    }catch(e){return false;}
+  }
+  const i=raw.indexOf('#m=');
   if(i<0)return false;
   try{
-    const inputs=JSON.parse(decodeURIComponent(String(raw).slice(i+3)));
+    const inputs=JSON.parse(decodeURIComponent(raw.slice(i+3)));
     if(!inputs||typeof inputs!=='object')return false;
     FIELDS.forEach(f=>{$(f).value=(f in inputs)?inputs[f]:'';});
     render();
     const nm=($('mname').value||'').trim();
-    const mob=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    const standalone=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
-    $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>'
-      +(mob&&!standalone?'<div class="msg warn" style="margin:0 0 10px">你在浏览器里打开（不是主屏 App）：这里保存的记录，主屏 App 看不到。想存进 App——回去长按链接「拷贝」，打开主屏 App 粘贴进「比赛名称」框。</div>':'');
+    $('sharemsg').innerHTML='<div class="msg ok" style="margin:0 0 10px">已载入分享的比赛'+(nm?'「'+esc(nm)+'」':'')+' — 点「保存」存到本机</div>'+importWarn();
     return true;
   }catch(e){return false;}
 }
 if(applyShared(location.hash))history.replaceState(null,'',location.pathname);
 $('mname').addEventListener('input',()=>{
   const v=$('mname').value;
-  if(v.indexOf('#m=')>=0)applyShared(v);
+  if(v.indexOf('#m=')>=0||v.indexOf('#a=')>=0)applyShared(v);
 });
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
